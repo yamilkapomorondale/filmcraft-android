@@ -1,0 +1,29 @@
+diff --git a/crates/video/src/h264/encode/mod.rs b/crates/video/src/h264/encode/mod.rs
+index 1627d14..746c1ff 100644
+--- a/crates/video/src/h264/encode/mod.rs
++++ b/crates/video/src/h264/encode/mod.rs
+@@ -627,13 +627,18 @@ impl<P: Pixel> Core<P> {
+             }
+         };
+         #[cfg(feature = "threads")]
++        // En el navegador (wasm32) no se pueden crear hilos: sin grupo propio se codifica en el hilo actual.
+         let pool = Pool {
+-            pool: Some(
+-                rayon::ThreadPoolBuilder::new()
+-                    .num_threads(threads)
+-                    .build()
+-                    .map_err(|e| Error::InvalidConfig(format!("cannot build the {threads}-thread pool: {e}")))?,
+-            ),
++            pool: if cfg!(target_arch = "wasm32") {
++                None
++            } else {
++                Some(
++                    rayon::ThreadPoolBuilder::new()
++                        .num_threads(threads)
++                        .build()
++                        .map_err(|e| Error::InvalidConfig(format!("cannot build the {threads}-thread pool: {e}")))?,
++                )
++            },
+         };
+         #[cfg(not(feature = "threads"))]
+         let pool = Pool {};

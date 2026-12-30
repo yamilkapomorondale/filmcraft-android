@@ -1,0 +1,69 @@
+name: APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK (web ${{ matrix.web }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      # Son independientes: si una falla, la otra sigue y se puede descargar.
+      fail-fast: false
+      matrix:
+        include:
+          - web: oficial          # la versión web publicada por FilmCraft (no exporta MP4)
+            archivo: FilmCraft
+          - web: con-mp4          # compilada desde el código Rust con el parche de parches/
+            archivo: FilmCraft-mp4
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Traer la versión web oficial de FilmCraft
+        if: matrix.web == 'oficial'
+        run: bash scripts/preparar-web.sh
+
+      - name: Compilar FilmCraft para la web desde el código Rust
+        if: matrix.web == 'con-mp4'
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cargo install wasm-bindgen-cli --version 0.2.129 --locked
+          bash scripts/compilar-web.sh "$RUNNER_TEMP/web"
+
+      - name: Clave de firma propia (opcional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/firma.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/firma.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilar la APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          gradle --no-daemon :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ${{ matrix.archivo }}.apk
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.archivo }}-apk
+          path: ${{ matrix.archivo }}.apk
+          if-no-files-found: error

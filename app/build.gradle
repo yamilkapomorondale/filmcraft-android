@@ -1,0 +1,59 @@
+plugins {
+    id "com.android.application"
+}
+
+def ownKey = System.getenv("KEYSTORE_FILE")
+
+android {
+    namespace "dev.filmcraft.webview"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "dev.filmcraft.webview"
+        minSdk 29   // Android 10: guardar en Descargas sin pedir permisos
+        targetSdk 35
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
+        versionName "0.21.1"
+    }
+
+    signingConfigs {
+        own {
+            if (ownKey) {
+                storeFile file(ownKey)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Sin clave propia se firma con la de depuración: instalable, no apta para publicar.
+            signingConfig ownKey ? signingConfigs.own : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+}
+
+tasks.register("checkWebFiles") {
+    def wasm = file("src/main/assets/www/filmcraft_web_bg.wasm")
+    doLast {
+        if (!wasm.exists()) {
+            throw new GradleException("Falta la versión web: ejecuta antes scripts/preparar-web.sh")
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn "checkWebFiles"
+}

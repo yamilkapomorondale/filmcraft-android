@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FilmCraft</string>
+    <string name="exit_title">¿Salir de FilmCraft?</string>
+    <string name="exit_message">Guarda tu proyecto antes de salir.</string>
+    <string name="exit">Salir</string>
+    <string name="keep_editing">Seguir editando</string>
+    <string name="render_gone">FilmCraft se detuvo, posiblemente por falta de memoria.</string>
+    <string name="reopen">Volver a abrir</string>
+    <string name="saved">Guardado en Descargas/FilmCraft: %1$s</string>
+    <string name="save_failed">No se pudo guardar %1$s</string>
+</resources>
